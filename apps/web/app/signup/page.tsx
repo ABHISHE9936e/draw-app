@@ -1,150 +1,300 @@
 "use client";
 
+import {  FormEvent,useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import React, { useState } from "react";
-import { AuthCard } from "../../components/auth/AuthCard";
-import { TopNav } from "../../components/layout/TopNav";
-import { ApiError, signupUser } from "../../lib/api";
-import { setStoredToken } from "../../lib/auth";
+import axios from "axios";
 
-export default function SignupPage() {
-  const router = useRouter();
+export default function SignUp() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+   const [error, setError] = useState(false);
+ const router = useRouter();
 
-  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setError(null);
-
-    const trimmedName = name.trim();
-    const trimmedEmail = email.trim();
-
-    if (trimmedName.length < 2) {
-      setError("Name must be at least 2 characters.");
-      return;
-    }
-    if (!trimmedEmail.includes("@")) {
-      setError("Please enter a valid email address.");
-      return;
-    }
-    if (password.length < 6) {
-      setError("Password must be at least 6 characters.");
-      return;
-    }
-
+  async function handleSignup(e: FormEvent): Promise<void> {
+    e.preventDefault();
     setLoading(true);
+    setError(false);
+
     try {
-      const { token } = await signupUser({
-        name: trimmedName,
-        email: trimmedEmail,
+      const response = await axios.post("http://localhost:3001/user/signup", {
+        email: email,
+        name,
         password,
       });
-      setStoredToken(token);
-      router.push("/workspace");
-    } catch (err) {
-      if (err instanceof ApiError) {
-        setError(err.message);
-      } else {
-        setError("Unable to reach the server. Please verify it is running.");
+      const token = response.data.token;
+      if (!token) {
+        setError(true);
+        return;
       }
+      localStorage.setItem("token", token);
+      setError(false);
+      router.replace("/dashboard");
+    } catch (e) {
+      setError(true);
     } finally {
       setLoading(false);
     }
-  };
+  }
+
 
   return (
-    <div className="flex min-h-screen flex-col bg-zinc-50">
-      <TopNav
-        rightSlot={
-          <Link
-            href="/signin"
-            className="text-xs font-medium text-zinc-600 transition-colors hover:text-zinc-900"
-          >
-            Already have an account?{" "}
-            <span className="text-zinc-900 underline underline-offset-4">
-              Sign in
-            </span>
-          </Link>
-        }
-      />
-
-      <AuthCard
-        title="Create your account"
-        subtitle="Start creating collaborative rooms and boards."
-        error={error}
+    <div
+    
+      style={{
+        position: "relative",
+        display: "flex",
+        flexDirection: "column",
+        gap: "12px",
+        backgroundColor: "#0F172A",
+        justifyContent: "center",
+        alignItems: "center",
+        minHeight: "100vh",
+        width: "100%",
+        padding: "16px",
+        boxSizing: "border-box",
+      }}
+    >
+            {error && (
+        <div
+          role="alert"
+          style={{
+            padding: "10px 12px",
+            borderRadius: "10px",
+            backgroundColor: "rgba(239, 68, 68, 0.14)",
+            border: "1px solid rgba(248, 113, 113, 0.4)",
+            color: "#FCA5A5",
+            fontSize: "13px",
+            textAlign: "left",
+            boxSizing: "border-box",
+          }}
+        >
+          Invalid email . Try again.
+        </div>
+      )}
+      <div
+        style={{
+          position: "fixed",
+          top: "20px",
+          right: "24px",
+          padding: "6px 12px",
+          borderRadius: "999px",
+          backgroundColor: "rgba(79, 70, 229, 0.16)",
+          border: "1px solid rgba(129, 140, 248, 0.35)",
+          color: "#C7D2FE",
+          fontSize: "11px",
+          fontWeight: 700,
+          letterSpacing: "0.08em",
+          zIndex: 10,
+        }}
       >
-        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-          <div>
-            <label
-              htmlFor="name"
-              className="block text-xs font-medium text-zinc-700"
-            >
-              Full name
-            </label>
-            <input
-              id="name"
-              type="text"
-              autoComplete="name"
-              required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Jane Cooper"
-              className="mt-1.5 h-9 w-full rounded-md border border-zinc-300 bg-white px-3 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none"
-            />
-          </div>
+        FREE DRAW
+      </div>
 
-          <div>
-            <label
-              htmlFor="email"
-              className="block text-xs font-medium text-zinc-700"
-            >
-              Email
-            </label>
-            <input
-              id="email"
-              type="email"
-              autoComplete="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="jane@company.com"
-              className="mt-1.5 h-9 w-full rounded-md border border-zinc-300 bg-white px-3 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none"
-            />
-          </div>
+      <form
+      onSubmit={handleSignup}
+        style={{
+          width: "100%",
+          maxWidth: "360px",
+          padding: "20px",
+          border: "1px solid rgba(255,255,255,0.08)",
+          borderRadius: "12px",
+          backgroundColor: "#0B1220",
+        }}
+      >
+        <div style={{ marginBottom: "16px" }}>
+          <h1
+            style={{
+              margin: "0 0 4px 0",
+              fontSize: "20px",
+              fontWeight: 600,
+              color: "#F8FAFC",
+            }}
+          >
+            Draftboard
+          </h1>
+          <p
+            style={{
+              margin: 0,
+              fontSize: "13px",
+              color: "#94A3B8",
+            }}
+          >
+            Create your account to join live rooms.
+          </p>
+        </div>
 
-          <div>
-            <label
-              htmlFor="password"
-              className="block text-xs font-medium text-zinc-700"
-            >
-              Password
-            </label>
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: "10px",
+          }}
+        >
+          <input
+            type="text"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            autoComplete="name"
+            style={{
+              width: "100%",
+              maxWidth: "360px",
+              padding: "12px 16px",
+              fontSize: "16px",
+              borderRadius: "10px",
+              color: "#F8FAFC",
+              backgroundColor: "#131A2A",
+              border: "1px solid #E5E7EB",
+              outline: "none",
+              boxSizing: "border-box",
+              transition:
+                "transform 0.25s ease-in-out, background-color 0.25s ease-in-out",
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.backgroundColor = "#1E293B";
+              e.currentTarget.style.transform = "scale(1.03)";
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.backgroundColor = "#131A2A";
+              e.currentTarget.style.transform = "scale(1)";
+            }}
+            placeholder="Name"
+          />
+
+          <input
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            autoComplete="email"
+            style={{
+              width: "100%",
+              maxWidth: "360px",
+              padding: "12px 16px",
+              fontSize: "16px",
+              borderRadius: "10px",
+              color: "#F8FAFC",
+              backgroundColor: "#131A2A",
+              border: "1px solid #E5E7EB",
+              outline: "none",
+              boxSizing: "border-box",
+              transition:
+                "transform 0.25s ease-in-out, background-color 0.25s ease-in-out",
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.backgroundColor = "#1E293B";
+              e.currentTarget.style.transform = "scale(1.03)";
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.backgroundColor = "#131A2A";
+              e.currentTarget.style.transform = "scale(1)";
+            }}
+            placeholder="Email"
+          />
+
+          <div
+            style={{
+              position: "relative",
+              width: "100%",
+              maxWidth: "360px",
+              boxSizing: "border-box",
+              transition: "transform 0.25s ease-in-out",
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.transform = "scale(1.03)";
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.transform = "scale(1)";
+            }}
+          >
             <input
-              id="password"
-              type="password"
-              autoComplete="new-password"
-              required
-              minLength={6}
+              type={showPassword ? "text" : "password"}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="Minimum 6 characters"
-              className="mt-1.5 h-9 w-full rounded-md border border-zinc-300 bg-white px-3 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none"
+              autoComplete="new-password"
+              style={{
+                width: "100%",
+                padding: "12px 68px 12px 16px",
+                fontSize: "16px",
+                color: "#F8FAFC",
+                borderRadius: "10px",
+                backgroundColor: "#131A2A",
+                border: "1px solid #E5E7EB",
+                outline: "none",
+                boxSizing: "border-box",
+                transition: "background-color 0.25s ease-in-out",
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.backgroundColor = "#1E293B";
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.backgroundColor = "#131A2A";
+              }}
+              placeholder="Password"
             />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              style={{
+                position: "absolute",
+                right: "10px",
+                top: "50%",
+                transform: "translateY(-50%)",
+                background: "transparent",
+                border: "none",
+                color: "#94A3B8",
+                fontSize: "12px",
+                cursor: "pointer",
+                padding: "4px 6px",
+              }}
+            >
+              {showPassword ? "Hide" : "Show"}
+            </button>
           </div>
 
           <button
             type="submit"
             disabled={loading}
-            className="mt-2 inline-flex h-9 w-full items-center justify-center rounded-md bg-zinc-900 px-4 text-sm font-medium text-zinc-50 transition-colors hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50"
+            style={{
+              width: "100%",
+              maxWidth: "360px",
+              padding: "12px 16px",
+              color: "#F8FAFC",
+              fontSize: "16px",
+              borderRadius: "10px",
+              border: "1px solid #d1d5db",
+              outline: "none",
+              boxSizing: "border-box",
+              backgroundColor: "#4F46E5",
+              cursor: "pointer",
+              transition:
+                "transform 0.25s ease-in-out, background-color 0.25s ease-in-out",
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.backgroundColor = "#4338CA";
+              e.currentTarget.style.transform = "scale(1.03)";
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.backgroundColor = "#4F46E5";
+              e.currentTarget.style.transform = "scale(1)";
+            }}
           >
-            {loading ? "Creating account..." : "Create account"}
+            Create account
           </button>
-        </form>
-      </AuthCard>
+        </div>
+      </form>
+      <Link
+        href="/signin"
+        style={{
+          color: "#DBEAFE",
+          textDecoration: "underline",
+          fontSize: "14px",
+        }}
+      >
+        Already have an account? [Sign in]
+      </Link>
     </div>
   );
 }
