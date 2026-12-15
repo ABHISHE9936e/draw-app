@@ -1,14 +1,20 @@
 import { prismaClient } from "@repo/db/client";
 import { Router } from "express";
+import { AuthenticatedRequest } from "../middleware/middleware1.js";
+import { authenticateToken } from "../middleware/middleware1.js";
 
 const getChatrouter:Router = Router();
 
-getChatrouter.get("/chats:roomId",async(req,res)=>{
+getChatrouter.get("/chats/:roomId",authenticateToken,async(req,res)=>{
   const roomId = req.params.roomId
+  if (typeof roomId !== "string") {
+    return res.status(400).send("Invalid room ID")
+  }
+
   try{
   const chats = await prismaClient.chat.findMany({
    where:{
-     roomId :roomId
+     roomId: roomId
    },
     orderBy:{
         id:"asc"

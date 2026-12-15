@@ -155,7 +155,7 @@ if(!sendingRoomId){
     for(const user of users){
       if(user.rooms.includes(sendingRoomId)&&user.ws!==ws){
            user.ws.send(JSON.stringify({
-            type:"chat",
+            type:"CHAT",
             message:parsedData.message,
             sendingRoomId
 
