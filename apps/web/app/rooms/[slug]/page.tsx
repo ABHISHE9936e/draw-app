@@ -2,22 +2,7 @@
 import { useEffect, useRef, useState } from "react"
 import axios from "axios"
 import { useParams, useRouter } from "next/navigation"
-
-interface ChatMessage {
-    id?: string | number
-    message: string
-}
-
-interface RoomResponse {
-    room?: {
-        roomId: string
-        slug: string
-    }
-}
-
-interface ChatsResponse {
-    messages?: ChatMessage[]
-}
+import drawinit, { Shape } from "@/draw"
 
 function decodeSlug(raw: string | string[] | undefined): string | undefined {
     const value = Array.isArray(raw) ? raw[0] : raw
@@ -29,14 +14,33 @@ function decodeSlug(raw: string | string[] | undefined): string | undefined {
     }
 }
 
-function parseStoredMessage(raw: unknown): string {
-    if (typeof raw !== "string") return String(raw ?? "")
-    try {
-        const parsed = JSON.parse(raw)
-        return typeof parsed === "string" ? parsed : raw
-    } catch {
-        return raw
+function parseShape(raw: unknown): Shape | null {
+    let data = raw
+    if (typeof data === "string") {
+        try {
+            data = JSON.parse(data)
+        } catch {
+            return null
+        }
     }
+    if (
+        data &&
+        typeof data === "object" &&
+        "shape" in data &&
+        data.shape &&
+        typeof data.shape === "object"
+    ) {
+        const s = data.shape as Record<string, unknown>
+        if (
+            typeof s.x === "number" &&
+            typeof s.y === "number" &&
+            typeof s.w === "number" &&
+            typeof s.h === "number"
+        ) {
+            return { x: s.x, y: s.y, w: s.w, h: s.h }
+        }
+    }
+    return null
 }
 
 export default function Rooms() {
@@ -44,14 +48,13 @@ export default function Rooms() {
     const router = useRouter()
     const slug = decodeSlug(params?.slug)
 
-    const [history, setHistory] = useState<ChatMessage[]>([])
-    const [liveMessages, setLiveMessages] = useState<ChatMessage[]>([])
-    const [draft, setDraft] = useState("")
     const [isConnected, setIsConnected] = useState(false)
-    const [roomId, setRoomId] = useState<string | null>(null)
     const [error, setError] = useState<string | null>(null)
 
+    const canvasRef = useRef<HTMLCanvasElement | null>(null)
     const wsRef = useRef<WebSocket | null>(null)
+    const roomIdRef = useRef<string | null>(null)
+    const shapesRef = useRef<Shape[]>([])
 
     useEffect(() => {
         if (!slug) return
@@ -65,6 +68,21 @@ export default function Rooms() {
         }
 
         const authToken = token
+        shapesRef.current = []
+
+        const draw = drawinit(canvasRef.current, shapesRef.current, (shape) => {
+            const ws = wsRef.current
+            if (!ws || ws.readyState !== WebSocket.OPEN || !roomIdRef.current) return
+
+            ws.send(
+                JSON.stringify({
+                    type: "CHAT",
+                    sendingRID: roomIdRef.current,
+                    slug,
+                    message: { shape },
+                })
+            )
+        })
 
         function cleanupSocket() {
             const ws = wsRef.current
@@ -76,15 +94,10 @@ export default function Rooms() {
             ws.onerror = null
 
             if (ws.readyState === WebSocket.CONNECTING) {
-                // Closing during CONNECTING triggers a browser WebSocket error; wait for open first.
-                ws.onopen = () => {
-                    ws.close()
-                }
+                ws.onopen = () => ws.close()
             } else {
                 ws.onopen = null
-                if (ws.readyState === WebSocket.OPEN) {
-                    ws.close()
-                }
+                if (ws.readyState === WebSocket.OPEN) ws.close()
             }
         }
 
@@ -114,14 +127,15 @@ export default function Rooms() {
                 if (cancelled) return
                 try {
                     const parsed = JSON.parse(event.data)
-                    if (parsed.type === "CHAT") {
-                        setLiveMessages((prev) => [
-                            ...prev,
-                            { message: parseStoredMessage(parsed.message) },
-                        ])
+                    if (parsed.type !== "CHAT") return
+
+                    const shape = parseShape(parsed.message)
+                    if (shape) {
+                        shapesRef.current.push(shape)
+                        draw?.redraw()
                     }
                 } catch {
-                    setLiveMessages((prev) => [...prev, { message: String(event.data) }])
+                    // Ignore non-JSON messages
                 }
             }
 
@@ -142,16 +156,12 @@ export default function Rooms() {
 
         async function initRoom(roomSlug: string) {
             setError(null)
-            setLiveMessages([])
-            setHistory([])
-            setRoomId(null)
+            roomIdRef.current = null
 
             try {
-                const roomRes = await axios.get<RoomResponse>(
+                const roomRes = await axios.get<{ room?: { roomId: string } }>(
                     `http://localhost:3001/room/${encodeURIComponent(roomSlug)}`,
-                    {
-                        headers: { Authorization: `Bearer ${authToken}` },
-                    }
+                    { headers: { Authorization: `Bearer ${authToken}` } }
                 )
                 const resolvedRoomId = roomRes.data?.room?.roomId
                 if (!resolvedRoomId) {
@@ -160,24 +170,20 @@ export default function Rooms() {
                 }
                 if (cancelled) return
 
-                setRoomId(resolvedRoomId)
+                roomIdRef.current = resolvedRoomId
                 connectWs(resolvedRoomId, roomSlug)
 
-                const chatsRes = await axios.get<ChatsResponse>(
+                const chatsRes = await axios.get<{ messages?: { message: unknown }[] }>(
                     `http://localhost:3001/chat/chats/${encodeURIComponent(resolvedRoomId)}`,
-                    {
-                        headers: { Authorization: `Bearer ${authToken}` },
-                    }
+                    { headers: { Authorization: `Bearer ${authToken}` } }
                 )
                 if (cancelled) return
 
-                const messages = Array.isArray(chatsRes.data?.messages)
-                    ? chatsRes.data.messages.map((item) => ({
-                          id: item.id,
-                          message: parseStoredMessage(item.message),
-                      }))
-                    : []
-                setHistory(messages)
+                for (const item of chatsRes.data?.messages ?? []) {
+                    const shape = parseShape(item.message)
+                    if (shape) shapesRef.current.push(shape)
+                }
+                draw?.redraw()
             } catch (err) {
                 if (cancelled) return
                 if (axios.isAxiosError(err)) {
@@ -201,52 +207,34 @@ export default function Rooms() {
         return () => {
             cancelled = true
             setIsConnected(false)
+            draw?.cleanup()
             cleanupSocket()
         }
     }, [slug, router])
 
-    function sendMessage() {
-        const trimmed = draft.trim()
-        const ws = wsRef.current
-        if (!trimmed || !slug || !roomId || !ws || ws.readyState !== WebSocket.OPEN) return
-
-        ws.send(
-            JSON.stringify({
-                type: "CHAT",
-                sendingRID: roomId,
-                slug,
-                message: trimmed,
-            })
-        )
-        setLiveMessages((prev) => [...prev, { message: trimmed }])
-        setDraft("")
-    }
-
     return (
-        <div>
-            <div>Status: {isConnected ? "Connected" : "Disconnected"}</div>
-            {error && <div role="alert">{error}</div>}
-
-            <div>
-                {history.map((chat, idx) => (
-                    <div key={chat.id ?? `hist-${idx}`}>{chat.message}</div>
-                ))}
-                {liveMessages.map((chat, idx) => (
-                    <div key={`live-${idx}`}>{chat.message}</div>
-                ))}
-            </div>
-
-            <input
-                placeholder="send msg"
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                onKeyDown={(e) => {
-                    if (e.key === "Enter") sendMessage()
-                }}
+        <div style={{ position: "relative", width: "100vw", height: "100vh", overflow: "hidden" }}>
+            <canvas
+                ref={canvasRef}
+                style={{ display: "block", background: "#000000", cursor: "crosshair" }}
             />
-            <button type="button" onClick={sendMessage} disabled={!isConnected || !roomId}>
-                Send
-            </button>
+
+            <div
+                style={{
+                    position: "fixed",
+                    top: 12,
+                    left: 12,
+                    color: "#F8FAFC",
+                    background: "rgba(15, 23, 42, 0.8)",
+                    padding: "6px 10px",
+                    borderRadius: 8,
+                    fontSize: 13,
+                    pointerEvents: "none",
+                }}
+            >
+                <div>Status: {isConnected ? "Connected" : "Disconnected"}</div>
+                {error && <div role="alert" style={{ color: "#FCA5A5" }}>{error}</div>}
+            </div>
         </div>
     )
 }
