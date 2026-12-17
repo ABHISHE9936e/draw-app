@@ -234,7 +234,7 @@ export default function Rooms() {
             >
                 <div>Status: {isConnected ? "Connected" : "Disconnected"}</div>
                 {error && <div role="alert" style={{ color: "#FCA5A5" }}>{error}</div>}
-            </div>
+             </div>
         </div>
     )
 }

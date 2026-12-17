@@ -161,7 +161,7 @@ export default function Dashboard() {
               color: "#F8FAFC",
             }}
           >
-            RoomArea
+            ROOM AREA
           </h1>
           <p
             style={{
@@ -171,7 +171,7 @@ export default function Dashboard() {
             }}
           >
             
-            Join or Create Room
+            JOIN OR CREATE ROOM
           </p>
         </div>
 
@@ -249,7 +249,7 @@ export default function Dashboard() {
               router.replace(`/rooms/${encodeURIComponent(trimmed)}`);
             }}
           >
-            To Join Room
+            TO JOIN ROOM
           </button>
           <input
             type="text"
